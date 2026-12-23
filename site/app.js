@@ -225,3 +225,5 @@ loadLive().catch((e) => { $("liveMeta").textContent = "Erreur de chargement : " 
 
 // Lien direct vers un onglet : …/#analyses
 if (location.hash === "#analyses") document.querySelector('nav button[data-tab="analyses"]').click();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

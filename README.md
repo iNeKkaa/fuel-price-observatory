@@ -2,7 +2,7 @@
 
 Prix des carburants en direct dans toutes les stations de France, et analyses sur deux ans d'historique officiel.
 
-**Site** : https://inekkaa.github.io/observatoire-carburants/
+**Site** : https://inekkaa.github.io/fuel-price-observatory/
 
 ## Ce que montre le site
 

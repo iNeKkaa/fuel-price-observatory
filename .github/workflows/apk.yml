@@ -1,0 +1,85 @@
+# Fabrique l'application Android (APK) et la publie dans la release « apk » du dépôt.
+# L'app est une coquille Capacitor qui affiche le site en ligne : les prix et le site se mettent à jour sans
+# recompiler. À relancer seulement si l'icône, le nom ou les permissions changent (onglet Actions > Run workflow).
+name: Application Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android-build/**", ".github/workflows/apk.yml"]
+
+permissions:
+  contents: write
+
+env:
+  SITE_URL: https://inekkaa.github.io/fuel-price-observatory/
+  APP_ID: io.github.inekkaa.fuelprice
+  APP_NAME: Fuel Price
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Projet Capacitor
+        run: |
+          mkdir app && cd app
+          npm init -y > /dev/null
+          npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+          mkdir www && cp ../android-build/offline.html www/index.html
+          cat > capacitor.config.json <<JSON
+          {
+            "appId": "$APP_ID",
+            "appName": "$APP_NAME",
+            "webDir": "www",
+            "server": { "url": "$SITE_URL", "androidScheme": "https", "errorPath": "index.html" }
+          }
+          JSON
+          npx cap add android
+
+      - name: Permissions de localisation (bouton « autour de moi »)
+        run: |
+          M=app/android/app/src/main/AndroidManifest.xml
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />|' "$M"
+          grep -n "permission" "$M"
+
+      - name: Icône
+        continue-on-error: true  # en cas d'échec, l'APK garde l'icône par défaut de Capacitor
+        run: |
+          cd app && mkdir -p assets && cp ../android-build/icon-*.png assets/
+          npx --yes @capacitor/assets@^3 generate --android --iconBackgroundColor '#1b64be' --iconBackgroundColorDark '#1b64be'
+
+      - name: Numéro de version
+        run: |
+          G=app/android/app/build.gradle
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" "$G"
+          grep -n "version" "$G"
+
+      # Clé de signature fixe (android-build/debug.keystore, conventions de la clé « debug » d'Android) :
+      # chaque nouvelle version s'installe par-dessus la précédente sans désinstaller.
+      - name: Compilation
+        run: |
+          mkdir -p ~/.android && cp android-build/debug.keystore ~/.android/debug.keystore
+          cd app/android && ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/fuel-price.apk"
+          ls -la "$GITHUB_WORKSPACE/fuel-price.apk"
+
+      - name: Publication dans la release « apk »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk fuel-price.apk --title "Application Android (version 1.${{ github.run_number }})" \
+            --notes "Télécharger fuel-price.apk sur le téléphone, puis l'ouvrir pour l'installer. L'app affiche le site en ligne : pas besoin de la mettre à jour quand les prix changent."

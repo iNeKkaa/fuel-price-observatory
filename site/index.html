@@ -36,10 +36,13 @@
     <ul id="suggest"></ul>
     <button id="locate" class="primary wide">📍 Les moins chères autour de moi</button>
     <label class="check"><input type="checkbox" id="noAuto" checked> Masquer les stations d'autoroute</label>
+    <label class="slider">Prix maximum : <b id="pmaxVal">pas de limite</b>
+      <input type="range" id="pmax" min="0" max="3" step="0.01" value="3" aria-label="Prix maximum au litre">
+    </label>
 
     <div id="nat" class="tiles"></div>
 
-    <h2 id="nearTitle" hidden>Les moins chères à moins de 15 km</h2>
+    <h2 id="nearTitle" hidden>Stations à moins de 15 km</h2>
     <ol id="near"></ol>
 
     <h2>Lecture de la carte</h2>

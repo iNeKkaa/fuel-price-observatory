@@ -72,8 +72,8 @@ function popup(s) {
 
 let markers = [];
 function redraw() {
-  const k = fi(), noAuto = $("noAuto").checked;
-  markers = ST.filter((s) => s.prix[k] != null && !(noAuto && s.auto)).map((s) => {
+  const k = fi(), noAuto = $("noAuto").checked, el = $("pmax"), pmax = +el.value >= +el.max ? Infinity : +el.value;
+  markers = ST.filter((s) => s.prix[k] != null && !(noAuto && s.auto) && s.prix[k] <= pmax + 1e-9).map((s) => {
     const m = L.marker([s.lat, s.lon], { icon: pill(s), st: s });
     m.bindPopup(() => popup(s), { maxWidth: 300 });
     return m;
@@ -96,8 +96,9 @@ function listNear() {
   $("nearTitle").hidden = !here;
   if (!here) return;
   const near = markers.map((m) => m.options.st).map((s) => [distKm(here, [s.lat, s.lon]), s]).filter(([d]) => d <= 15)
-    .sort((a, b) => priceOf(a[1]) - priceOf(b[1]) || a[0] - b[0]).slice(0, 12);
-  if (!near.length) { ol.innerHTML = "<li class='muted'>Aucune station à moins de 15 km.</li>"; return; }
+    .sort((a, b) => priceOf(a[1]) - priceOf(b[1]) || a[0] - b[0]);
+  $("nearTitle").textContent = `${near.length} station${near.length > 1 ? "s" : ""} à moins de 15 km, de la moins chère à la plus chère`;
+  if (!near.length) { ol.innerHTML = "<li class='muted'>Aucune station à moins de 15 km avec ces filtres.</li>"; return; }
   const worst = Math.max(...near.map(([, s]) => priceOf(s)));
   for (const [d, s] of near) {
     const li = document.createElement("li");
@@ -137,6 +138,23 @@ $("q").oninput = (e) => { clearTimeout(tS); const q = e.target.value.trim(); if 
 $("search").onsubmit = async (e) => { e.preventDefault(); const f = (await geocode($("q").value.trim()))[0]; if (f) { $("suggest").innerHTML = ""; setHere(f.geometry.coordinates[1], f.geometry.coordinates[0], f.properties.label); } };
 $("noAuto").onchange = redraw;
 
+// Curseur « prix max » : bornes = prix min et max du carburant choisi ; tout à droite = pas de filtre
+function setupSlider() {
+  // Bornes aux centiles 0,5 % et 99,5 % : quelques prix aberrants ne doivent pas écraser l'échelle du curseur
+  const k = fi(), v = ST.map((s) => s.prix[k]).filter((x) => x != null).sort((a, b) => a - b);
+  const q = (p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
+  const lo = Math.floor(q(0.005) * 100) / 100, hi = Math.ceil(q(0.995) * 100) / 100;
+  const el = $("pmax");
+  el.min = lo; el.max = hi; el.step = 0.01; el.value = hi;
+  showPmax();
+}
+function showPmax() {
+  const el = $("pmax");
+  $("pmaxVal").textContent = +el.value >= +el.max ? "pas de limite" : "≤ " + eur(+el.value, 2);
+}
+let tP;
+$("pmax").oninput = () => { showPmax(); clearTimeout(tP); tP = setTimeout(redraw, 150); };
+
 async function loadLive() {
   const [st, dp] = await Promise.all([getJSON("data/stations.json"), getJSON("data/departements.json")]);
   FUELS = st.carburants; DEPS = dp.departements; NAT = dp.national;
@@ -144,8 +162,9 @@ async function loadLive() {
   const dep = (cp) => { cp = (cp || "").padStart(5, "0"); return cp.startsWith("20") ? (cp < "20200" ? "2A" : "2B") : cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2); };
   ST = st.rows.map(([id, lat, lon, adresse, ville, cp, auto, h24, prix, age]) => ({ id, lat, lon, adresse, ville, cp, auto, h24, prix, age, dep: dep(cp) }));
   $("fuel").innerHTML = FUELS.map((f) => `<button type="button" data-f="${f}">${f}</button>`).join("");
-  document.querySelectorAll("#fuel button").forEach((b) => b.onclick = () => { fuel = b.dataset.f; localStorage.setItem("fuel", fuel); redraw(); });
+  document.querySelectorAll("#fuel button").forEach((b) => b.onclick = () => { fuel = b.dataset.f; localStorage.setItem("fuel", fuel); setupSlider(); redraw(); });
   $("nat").innerHTML = FUELS.map((f) => `<div class="tile"><div class="label">${f}, médiane France</div><div class="value">${eur(NAT[f])}</div></div>`).join("");
+  setupSlider();
   $("liveMeta").textContent = `${ST.length.toLocaleString("fr-FR")} stations · prix mis à jour le ${new Date(st.maj).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}. Prix de plus de 8 jours écartés.`;
   redraw();
 }

@@ -111,3 +111,5 @@ details.method summary { cursor: pointer; font-weight: 600; }
   #panel { grid-row: 2; max-height: 48vh; border-right: 0; border-top: 1px solid var(--line); }
   h1 { font-size: 15px; }
 }
+.slider { display: block; margin: 12px 0 0; }
+.slider input { width: 100%; margin-top: 6px; accent-color: var(--accent); }

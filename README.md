@@ -40,3 +40,13 @@ python analyze.py   # télécharge et lit les archives annuelles (~2 min), écri
 python live.py      # prix en direct, écrit site/data/stations.json, departements.json, meta.json
 cd .. && python -m http.server -d site 8000
 ```
+
+## Application Android
+
+`.github/workflows/apk.yml` fabrique une APK (coquille Capacitor qui affiche le site en ligne) et la publie dans la
+release `apk` du dépôt. Lancement : onglet Actions → « Application Android » → Run workflow. L'APK est signée avec
+`android-build/debug.keystore`, une clé de type « debug » volontairement publique (mot de passe `android`) : elle
+sert seulement à installer chaque version par-dessus la précédente. Ce n'est pas une signature de confiance ;
+l'application n'est pas destinée au Play Store.
+
+Le site est aussi installable sans APK : dans Chrome ou Samsung Internet, menu → « Ajouter à l'écran d'accueil ».

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Observatoire des carburants — prix en direct et analyses</title>
+<meta name="description" content="Prix des carburants en direct dans toutes les stations de France, et analyses sur deux ans d'historique officiel.">
+<meta name="theme-color" content="#1b64be">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⛽%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viz-root">
+<header class="top">
+  <h1>⛽ Observatoire des carburants</h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="carte" aria-selected="true">Carte en direct</button>
+    <button role="tab" data-tab="analyses" aria-selected="false">Analyses</button>
+  </nav>
+</header>
+
+<main>
+<section id="tab-carte" class="tab">
+  <aside id="panel">
+    <div class="field">
+      <span class="lbl">Carburant</span>
+      <div class="seg" id="fuel"></div>
+    </div>
+    <form id="search" autocomplete="off">
+      <input id="q" type="search" placeholder="Adresse, ville…" aria-label="Rechercher une adresse">
+      <button type="submit">Aller</button>
+    </form>
+    <ul id="suggest"></ul>
+    <button id="locate" class="primary wide">📍 Les moins chères autour de moi</button>
+    <label class="check"><input type="checkbox" id="noAuto" checked> Masquer les stations d'autoroute</label>
+
+    <div id="nat" class="tiles"></div>
+
+    <h2 id="nearTitle" hidden>Les moins chères à moins de 15 km</h2>
+    <ol id="near"></ol>
+
+    <h2>Lecture de la carte</h2>
+    <p class="small muted">Chaque étiquette donne le prix au litre et l'écart avec la médiane du département :
+      <span class="key cheap"></span> au moins 3 c moins cher,
+      <span class="key dear"></span> au moins 3 c plus cher,
+      <span class="key mid"></span> dans la moyenne. Les groupes affichent le prix le plus bas qu'ils contiennent.</p>
+    <p class="small muted" id="liveMeta"></p>
+  </aside>
+  <div id="map"></div>
+</section>
+
+<section id="tab-analyses" class="tab" hidden>
+  <div class="wrap">
+    <p class="lead" id="period"></p>
+
+    <div class="tiles big" id="findings"></div>
+
+    <article class="card">
+      <h2>Prix médian national</h2>
+      <p class="sub">Médiane des stations actives chaque jour, en € par litre.</p>
+      <div class="chart" id="c-prix"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <div><h2>Le jour de la semaine compte-t-il ?</h2>
+        <p class="sub">Écart au prix moyen de la semaine de la même station, en centimes par litre. Barre : médiane sur toutes les semaines ; trait : de 25 % à 75 % des semaines.</p></div>
+        <select id="wdFuel" aria-label="Carburant"></select>
+      </div>
+      <div class="chart" id="c-semaine"></div>
+      <p class="note" id="wdNote"></p>
+    </article>
+
+    <article class="card">
+      <h2>Supplément autoroute</h2>
+      <p class="sub">Médiane des stations d'autoroute moins médiane des autres stations, en centimes par litre.</p>
+      <div class="chart" id="c-autoroute"></div>
+      <p class="note">Le nombre de stations d'autoroute suivies reste stable (environ 400 par jour). En 2026, le supplément se resserre pendant les fortes hausses (mars, septembre) puis s'élargit quand les prix redescendent. <b>Hypothèse, non vérifiée ici</b> : les stations d'autoroute ajusteraient leurs prix moins vite que les autres.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <div><h2>À quelle heure les prix changent-ils ?</h2>
+        <p class="sub">Part des changements de prix réels par heure de la journée, en %.</p></div>
+        <select id="hFuel" aria-label="Carburant"></select>
+      </div>
+      <div class="chart" id="c-heures"></div>
+    </article>
+
+    <details class="card method">
+      <summary>Méthode, sources et limites</summary>
+      <ul>
+        <li><b>Source</b> : flux officiels « Prix des carburants » (prix-carburants.gouv.fr, arrêté du 12 décembre 2006), archives annuelles 2025 et 2026 et flux instantané. Licence Ouverte.</li>
+        <li><b>Panel quotidien</b> : pour chaque station, dernier prix de la journée, prolongé au plus 7 jours sans nouveau relevé. Le prix national est la médiane des stations actives (au moins 50).</li>
+        <li><b>Jour de la semaine</b> : on retire la tendance avec une moyenne mobile centrée sur 7 jours, station par station, puis on moyenne les écarts. Un effet de quelques dixièmes de centime est réel statistiquement mais négligeable en pratique.</li>
+        <li><b>Autoroute</b> : stations marquées « A » dans le flux officiel, au moins 20 actives ce jour-là.</li>
+        <li><b>Limites</b> : le flux ne donne pas l'enseigne des stations ; un prix peut être mal saisi ou ancien ; les stations qui ne déclarent pas ne sont pas vues.</li>
+      </ul>
+      <p><a href="https://github.com/iNeKkaa/observatoire-carburants" target="_blank" rel="noopener">Code source et commandes pour tout reproduire</a></p>
+    </details>
+  </div>
+</section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

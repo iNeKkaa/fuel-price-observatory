@@ -1,0 +1,73 @@
+# Met à jour les données et republie le site sur GitHub Pages.
+# - Prix en direct (flux instantané) : à chaque exécution, toutes les 30 min environ
+# - Analyses historiques (archives annuelles) : recalculées une fois par jour
+# Rien n'est commité : les données partent directement dans l'artefact Pages.
+name: Mise à jour des données
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Clés de cache
+        id: key
+        run: |
+          echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "lastyear=$(( $(date -u +%Y) - 1 ))" >> "$GITHUB_OUTPUT"
+
+      # Année précédente : l'archive ne change plus, on garde le résultat de la lecture
+      - uses: actions/cache@v4
+        with:
+          path: |
+            cache/prix-${{ steps.key.outputs.lastyear }}.parquet
+            cache/stations-${{ steps.key.outputs.lastyear }}.parquet
+          key: annee-${{ steps.key.outputs.lastyear }}-v1
+
+      # Analyses : une fois par jour
+      - id: analyses
+        uses: actions/cache@v4
+        with:
+          path: site/data/analyses.json
+          key: analyses-${{ steps.key.outputs.today }}-v1
+
+      - name: Analyses historiques
+        if: steps.analyses.outputs.cache-hit != 'true'
+        run: cd scripts && python analyze.py
+
+      - name: Prix en direct
+        run: cd scripts && python live.py
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

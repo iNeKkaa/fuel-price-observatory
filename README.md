@@ -1,4 +1,4 @@
-# Observatoire des carburants
+# Fuel Price Observatory
 
 Prix des carburants en direct dans toutes les stations de France, et analyses sur deux ans d'historique officiel.
 

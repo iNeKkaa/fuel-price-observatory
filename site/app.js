@@ -1,5 +1,5 @@
 "use strict";
-// Observatoire des carburants — carte en direct + analyses (flux officiels prix-carburants.gouv.fr)
+// Fuel Price Observatory — carte en direct + analyses (flux officiels prix-carburants.gouv.fr)
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
